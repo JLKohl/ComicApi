@@ -47,23 +47,23 @@ app.UseCors("AllowComicSite");
 async Task<bool> IsAdmin(HttpRequest request)
 {
     var header = request.Headers.Authorization.ToString();
-    if (!header.StartsWith("Bearer")) return false;
+    if (!header.StartsWith("Bearer ")) return false;
 
-    var token = header.Substring("Bearer".Length);
+    var token = header.Substring("Bearer ".Length);
 
     try
     {
         var payload = await GoogleJsonWebSignature.ValidateAsync(token,
             new GoogleJsonWebSignature.ValidationSettings
             {
-                Audience = new[] { builder.Configuration["Google:CLientId"] }
+                Audience = new[] { builder.Configuration["Google:ClientId"] }
             });
 
         return payload.Email == builder.Configuration["Google:AdminEmail"];
     }
     catch
     {
-        return false; //returns fasle with bad or expired token
+        return false; //returns false with bad or expired token
     }
 }
 
