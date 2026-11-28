@@ -9,6 +9,8 @@ using MySqlConnector;
 using ComicApi.Models;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography.X509Certificates;
+using Google.Apis.Auth;
+using System.Threading.Tasks;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,16 +38,39 @@ var app = builder.Build();
 //Using the CORS allower
 app.UseCors("AllowComicSite");
 
-bool IsAdmin(HttpRequest request)
+// bool IsAdmin(HttpRequest request)
+// {
+//     var header = request.Headers.Authorization.ToString();
+//     return header == "Bearer dev-admin";
+// }
+
+async Task<bool> IsAdmin(HttpRequest request)
 {
     var header = request.Headers.Authorization.ToString();
-    return header == "Bearer dev-admin";
+    if (!header.StartsWith("Bearer")) return false;
+
+    var token = header.Substring("Bearer".Length);
+
+    try
+    {
+        var payload = await GoogleJsonWebSignature.ValidateAsync(token,
+            new GoogleJsonWebSignature.ValidationSettings
+            {
+                Audience = new[] { builder.Configuration["Google:CLientId"] }
+            });
+
+        return payload.Email == builder.Configuration["Google:AdminEmail"];
+    }
+    catch
+    {
+        return false; //returns fasle with bad or expired token
+    }
 }
 
 //test for the admin route
-app.MapGet("/admin/check", (HttpRequest request) =>
+app.MapGet("/admin/check", async (HttpRequest request) =>
 {
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
@@ -96,7 +121,7 @@ app.MapGet("/comics", async () =>
 app.MapPost("/comics", async (HttpRequest request, Comic comic) =>
 {
     //checking for the token 
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
@@ -133,7 +158,7 @@ app.MapPost("/comics", async (HttpRequest request, Comic comic) =>
 app.MapPut("/comics/{id}", async (HttpRequest request, Comic comic, int id) =>
 {
     //checking for the token 
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
@@ -215,7 +240,7 @@ app.MapGet("/comics/{id}", async (int id) =>
 //added a route for deleting comics
 app.MapDelete("/comics/{id}", async (HttpRequest request, int id) =>
 {
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
@@ -428,7 +453,7 @@ app.MapGet("/characters/{id}", async (int id) =>
 app.MapPost("/characters", async (HttpRequest request, Character character) =>
 {
     //checking for the token 
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
@@ -466,7 +491,7 @@ app.MapPost("/characters", async (HttpRequest request, Character character) =>
 app.MapPut("/characters/{id}", async (HttpRequest request, Character character, int id) =>
 {
     //checking for the token 
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
@@ -507,7 +532,7 @@ app.MapPut("/characters/{id}", async (HttpRequest request, Character character, 
 
 app.MapDelete("/characters/{id}", async (HttpRequest request, int id) =>
 {
-    if (!IsAdmin(request))
+    if (!await IsAdmin(request))
     {
         return Results.Unauthorized();
     }
